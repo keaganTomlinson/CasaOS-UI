@@ -1,8 +1,8 @@
 // The desktop layout of one account, as saved in the account's `desktop` key.
 //
 // item: { id, kind: 'app'|'folder'|'path', ref, col, row }
-//   app: ref is a catalog ref (src/desktop/apps/catalog.js): an app's name, `link:<name>` or
-//   `tool:<id>`; folder: ref is a key of `folders`; path: a folder of the box, for File Explorer.
+//   app: ref is a catalog ref (src/desktop/apps/catalog.js): an app's name, `link:<name>`,
+//   `tool:<id>` or `module:<name>`; folder: ref is a key of `folders`; path: a folder of the box, for File Explorer.
 // folders[ref] = { name, items: [catalog refs] }
 // openIn.default and openIn.apps[ref]: 'window' | 'tab' | 'self'
 // taskbar.pinned, start.pinned: catalog refs; wallpaper: 'scene' (the night scene) or 'mine'

@@ -1,12 +1,15 @@
-// Every app, link and tool an account may open, in one list of DesktopApps:
-//   { ref, title, icon, glyph, kind: 'app'|'link'|'tool', status, url: string|null, raw }
-// ref: an app's name, `link:<name>`, `tool:<id>`. The same apps as the Classic dashboard
-// (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in tools.
+// Every app, link, tool and module tile an account may open, in one list of DesktopApps:
+//   { ref, title, icon, glyph, kind: 'app'|'link'|'tool'|'module', status, url: string|null, raw }
+// ref: an app's name, `link:<name>`, `tool:<id>`, `module:<name>`. The same apps as the Classic
+// dashboard (AppSection.getList): v2 apps of the app grid, the account's link apps, the built-in
+// tools, and a tile per module whose card has a link.
 import { hostForUrl } from '@/mixins/app/hostForUrl'
 import { linkTitle } from '@/mixins/app/linkAddress'
 import { webScheme } from '@/mixins/app/webScheme'
+import { assetUrl } from '@/plugins/assetUrl'
 import { timesForgotten } from '../forget'
 import { metKey } from '../layout/ops'
+import { loadModuleCards } from './modules'
 import { findModules, TOOL_REFS, toolsFor } from './tools'
 
 /**
@@ -65,14 +68,29 @@ function linkApps(links) {
 	})
 }
 
+// a tile per module whose card has a link, as AppSection.moduleTiles: it opens the module's page
+function moduleTiles(modules) {
+	return (modules || []).filter(item => item.view?.link).map(item => ({
+		ref: `module:${item.name}`,
+		title: item.view.title,
+		icon: assetUrl('/img/app/module.svg'),
+		glyph: '',
+		kind: 'module',
+		status: 'running',
+		url: item.view.link.url,
+		raw: item,
+	}))
+}
+
 /**
  * @param {{ grid: object[], links: object[], getters: object, lang: string, baseIp: string }} input
  *   grid: the app grid (getAppGrid), links: the account's link apps, getters: the store's getters;
  *   legacy: the Classic dashboard's "existing apps" switch, which shows its older apps (v1 apps and
- *   containers it does not manage) too; found: which optional services answered (findModules)
+ *   containers it does not manage) too; found: which optional services answered (findModules);
+ *   modules: the modules whose card was read (loadModuleCards)
  * @returns {object[]} DesktopApps sorted by title
  */
-export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = false, found }) {
+export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = false, found, modules }) {
 	const shown = item => item.app_type === 'v2app' || (legacy && (item.app_type === 'v1app' || item.app_type === 'container'))
 	const apps = (grid || []).filter(shown).map(item => ({
 		ref: item.name,
@@ -84,7 +102,7 @@ export function buildCatalog({ grid, links, getters, lang, baseIp, legacy = fals
 		url: appUrl(item, baseIp),
 		raw: item,
 	}))
-	return [...apps, ...linkApps(links), ...toolsFor(getters, found)]
+	return [...apps, ...linkApps(links), ...toolsFor(getters, found), ...moduleTiles(modules)]
 		.sort((a, b) => a.title.localeCompare(b.title))
 }
 
@@ -142,7 +160,7 @@ export function cachedCatalog(vm, username) {
 		const saved = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
 		if (!saved || !Array.isArray(saved.grid) || !Array.isArray(saved.links))
 			return []
-		return withLogs(buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found: saved.found }), saved.logs)
+		return withLogs(buildCatalog({ grid: saved.grid, links: saved.links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found: saved.found, modules: saved.modules }), saved.logs)
 	} catch {
 		return []
 	}
@@ -168,12 +186,14 @@ export async function loadCatalog(vm, username) {
 		return []
 	}
 	// Logs only where AppManagement keeps them, as the Classic card
-	const [grid, links, logs, found] = await Promise.all([
+	const [grid, links, logs, found, modules] = await Promise.all([
 		vm.$openAPI.appGrid.getAppGrid().then(res => res.data.data || []).catch(failed),
 		vm.$api.users.getLinkAppDetail().then(res => res.data.data || []).catch(failed),
 		logsKept(),
 		// not part of `complete`: a service that is away only hides its tool, its places stay (present)
 		findModules(vm.$store.getters, keptFound(username)),
+		// nor the cards of the modules: a card that cannot be read only hides its tile
+		loadModuleCards(vm).catch(() => []),
 	])
 	// Logs unanswered: the list may not be used to drop the account's Logs from its layout
 	if (logs === null)
@@ -188,17 +208,18 @@ export async function loadCatalog(vm, username) {
 			const kept = JSON.parse(localStorage.getItem(cacheKey(username)) || 'null')
 			if (kept?.askedAt > askedAt)
 				return
-			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs, found, askedAt }))
+			localStorage.setItem(cacheKey(username), JSON.stringify({ grid, links, logs, found, modules, askedAt }))
 		} catch {
 			// a full or blocked storage only costs the quick first paint
 		}
 	}
-	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found })
+	const apps = buildCatalog({ grid, links, getters: vm.$store.getters, lang: langOf(), baseIp: vm.$baseIp, legacy: vm.$store.state?.existingAppsSwitch !== false, found, modules })
 	// what still exists, shown or not: an app the "existing apps" switch hides, or a tool the account
 	// may not open now, is not gone, and its places on the desktop stay
 	// by name, and by what the desktop remembers an app by (placeNew)
-	// met: one key per app or link that exists, shown or not, as the desktop remembers it (placeNew)
-	const met = new Set([...grid.map(metKey), ...links.map(link => `link:${link.name}`)])
+	// met: one key per app, link or module tile that exists, shown or not, as the desktop remembers it (placeNew)
+	const moduleRefs = modules.filter(item => item.view?.link).map(item => `module:${item.name}`)
+	const met = new Set([...grid.map(metKey), ...links.map(link => `link:${link.name}`), ...moduleRefs])
 	const present = new Set([...grid.map(item => item.name), ...met, ...TOOL_REFS.filter(ref => logs !== false || ref !== 'tool:logs')])
 	return { apps: withLogs(apps, logs), complete, present, met, keep }
 }

@@ -224,6 +224,12 @@ describe('an app that came after the desktop was made (CasaOS#384)', () => {
 		expect(placeNew(next, cat('a', 'it-tools', 'link:nas'), present(['a', 'it-tools', 'link:nas']), ROWS)).toBe(next)
 	})
 
+	it('places a module tile that came after the desktop was made, as it places an app', () => {
+		const layout = { ...withApps('a'), known: ['a'] }
+		const catalog = [...cat('a'), { ref: 'module:multipass', title: 'Multipass', kind: 'module' }]
+		expect(cells(placeNew(layout, catalog, present(['a', 'module:multipass']), ROWS))).toEqual([['a', 0, 0], ['module:multipass', 0, 1]])
+	})
+
 	it('leaves off an app the person took off the desktop', () => {
 		const layout = { ...emptyLayout(), known: ['a'] }
 		expect(placeNew(layout, cat('a'), present(['a']), ROWS)).toBe(layout)

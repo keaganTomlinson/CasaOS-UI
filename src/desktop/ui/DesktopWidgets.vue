@@ -9,8 +9,8 @@
 			<!-- Every chip is drawn here, the folded ones hidden but measured: each widget is read once, and its width is known before it
 				is folded or comes back. The "+N" list shows the folded ones from what their chip read. -->
 			<span ref="chipsBox" class="dk-chips-box">
-				<ModuleCard v-for="(item, index) in split.chips" :key="item.name" :module="{ name: item.name, title: item.title }" :source="item.source" variant="panel"
-					@gone="apiWidgetGone($event)" @loaded="chipLoaded">
+				<ModuleCard v-for="(item, index) in split.chips" :key="item.name" :module="cardOf(item)" :source="item.source" variant="panel"
+					@gone="cardLeft(item, $event)" @loaded="chipLoaded">
 					<template #default="{ card }">
 						<CardSeen :card="card" @seen="seen = { ...seen, [item.name]: $event }" />
 						<b-dropdown :aria-hidden="index >= shownChips ? 'true' : undefined" :class="{ 'is-folded': index >= shownChips }" :data-chip="item.name"
@@ -77,19 +77,21 @@
 		<div v-for="widget in split.cards" :key="widget.name" :aria-label="widget.title || widget.id" class="dk-widget" role="group" tabindex="0"
 			@contextmenu.prevent.stop="menu(widget, false, $event)" @keydown.shift.f10.prevent.stop="menu(widget, false, $event)"
 			@keydown.context-menu.prevent.stop="menu(widget, false, $event)">
-			<ModuleCard :module="{ name: widget.name, title: widget.title }" :source="widget.source" @gone="apiWidgetGone($event)" />
+			<ModuleCard :module="cardOf(widget)" :source="widget.source" @gone="cardLeft(widget, $event)" />
 		</div>
 	</div>
 </template>
 
 <script>
-// The owner's API widgets (Settings › API widgets) and the weather on the desktop, read through the box as the dashboards read them.
-// The core lets only the owner read the widgets, so other accounts see none (and ask nothing). Their order, the hidden ones and which
-// are chips are the account's choice of the dashboards (`widgets_config`, ../widgets.js): changed here, it changes there too.
+// The owner's API widgets (Settings › API widgets), the cards of the installed modules, and the weather on the desktop, read through
+// the box as the dashboards read them. The core lets only the owner read the widgets and the cards, so other accounts see none (and ask
+// nothing). Their order, the hidden ones and which are chips are the account's choice of the dashboards (`widgets_config`, ../widgets.js):
+// changed here, it changes there too. A card that is only a button is the module's tile, not a widget.
 import { apiWidgetsMixin } from '@/components/apiWidgets/apiWidgetsMixin'
 import { chipLevel, chipName, chipTitle, chipValue } from '@/components/apiWidgets/chip'
+import { cardsMixin } from '@/components/moduleCards/cardsMixin'
 import ModuleCard from '@/components/moduleCards/ModuleCard.vue'
-import { CARD_ICON_FALLBACK } from '@/components/moduleCards/moduleCards'
+import { CARD_ICON_FALLBACK, isTileOnly } from '@/components/moduleCards/moduleCards'
 import WeatherWidget from '@/components/weather/WeatherWidget.vue'
 import { signedInAs } from '../signedIn'
 import { deskWidgets, fitChips, withSize } from '../widgets'
@@ -132,7 +134,7 @@ const GAP = 6
 export default {
 	name: 'DesktopWidgets',
 	components: { CardSeen, ModuleCard, WeatherWidget },
-	mixins: [apiWidgetsMixin],
+	mixins: [cardsMixin, apiWidgetsMixin],
 	props: {
 		// where the person moved the column (DesktopRoot.blockStyle); its own place when null
 		cardsStyle: { type: Object, default: null },
@@ -156,8 +158,15 @@ export default {
 		}
 	},
 	computed: {
+		// a card that is only a button is the module's tile: no widget. The others sit with the API widgets, under `module:<name>`
+		deskCards() {
+			return [
+				...this.moduleCards.filter(card => !isTileOnly(this.cardViews[card.name])).map(card => ({ name: `module:${card.name}`, title: card.title, module: card })),
+				...this.apiWidgets,
+			]
+		},
 		split() {
-			return deskWidgets(this.apiWidgets, this.saved)
+			return deskWidgets(this.deskCards, this.saved)
 		},
 		shownChips() {
 			return fitChips(this.split.chips.map(item => this.widths[item.name] ?? CHIP_MAX), this.room, MORE_WIDTH)
@@ -196,6 +205,16 @@ export default {
 		chipName,
 		chipTitle,
 		chipValue,
+		// a module's card is read by its route; an API widget by its source, under { name, title }
+		cardOf(item) {
+			return item.module || { name: item.name, title: item.title }
+		},
+		cardLeft(item, name) {
+			if (item.module)
+				this.cardGone(name)
+			else
+				this.apiWidgetGone(name)
+		},
 		// the mixin asks before each reading of the list: the choice is read with it, so that a change made elsewhere is seen
 		async apiWidgetsBefore() {
 			const serial = ++this.savedSerial

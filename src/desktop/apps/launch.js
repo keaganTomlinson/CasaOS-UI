@@ -1,5 +1,6 @@
 // Opening a DesktopApp: in a window on the desktop, a new browser tab or this tab, as the account
-// chose for it; a tool through the dashboard; a stopped app through the dashboard's own launcher.
+// chose for it; a tool through the dashboard; a module's page in a tab of its own; a stopped app
+// through the dashboard's own launcher.
 import events from '@/events/events'
 import { shouldOpenInNewWindow } from '@/mixins/app/appLaunchPreference'
 import { pageAddress } from '@/router/pageTabs'
@@ -13,6 +14,9 @@ import { refusesFrame } from './refusals'
 export function openMode(layout, app) {
 	if (app.kind === 'tool')
 		return 'tool'
+	// a module's page opens in a tab of its own, never in a window: the window is not kept apart from the dashboard
+	if (app.kind === 'module')
+		return 'tab'
 	const chosen = layout.openIn.apps[app.ref]
 	if (chosen)
 		return chosen
@@ -56,6 +60,8 @@ export function opensIn(app, layout, preference) {
 export function opensInTab(app, layout, preference) {
 	if (app?.kind === 'tool')
 		return toolMode(layout, app) === 'tab'
+	if (app?.kind === 'module')
+		return Boolean(app.url)
 	if (!app || !app.url || (app.kind === 'app' && app.status === 'stopped'))
 		return false
 	return opensIn(app, layout, preference) === 'tab'
@@ -78,6 +84,12 @@ export function launch(app, layout, ctx) {
 		}
 		ctx.openTool(app.raw.id)
 		return { opened: 'tool' }
+	}
+	if (app.kind === 'module') {
+		if (!app.url)
+			return { opened: 'none', reason: 'no-web-ui' }
+		ctx.openTab(app.url)
+		return { opened: 'tab' }
 	}
 	if (app.kind === 'app' && app.status === 'stopped') {
 		// the launcher starts a compose app: a bare container is started from its Classic card

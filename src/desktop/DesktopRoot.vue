@@ -81,6 +81,7 @@ import { follow as followMonitors, monitorsStatus, refresh as refreshMonitors } 
 import { badgeFor, monitorOfLink } from './apps/badges'
 import { cachedCatalog, loadCatalog } from './apps/catalog'
 import { launch, opensInTab } from './apps/launch'
+import { forgetModuleCards } from './apps/modules'
 import { forgetRefusal } from './apps/refusals'
 import { openTool } from './apps/tools'
 import { BLOCK_SELECTORS, cellsUnder, onLastColumn, placeAt, placeStyle, RIGHT, shownPlace, WIDE } from './blocks'
@@ -266,7 +267,7 @@ export default {
 			return this.layout.taskbar.pinned.map(ref => this.byRef[ref]).filter(Boolean)
 		},
 		appCount() {
-			return this.catalog.filter(app => app.kind === 'app').length
+			return this.catalog.filter(app => app.kind === 'app' || app.kind === 'module').length
 		},
 		// the dashboard's app launching setting (Settings → App launching), as the Classic grid reads it
 		launchPreference() {
@@ -354,7 +355,7 @@ export default {
 			return storageFull(this.stats.sample)
 		},
 		running() {
-			return this.catalog.filter(app => app.kind === 'app' && app.status === 'running').length
+			return this.catalog.filter(app => (app.kind === 'app' || app.kind === 'module') && app.status === 'running').length
 		},
 	},
 	watch: {
@@ -491,7 +492,7 @@ export default {
 		// is only not drawn. A first list holding no app at all is more likely the app service still
 		// starting than every app gone: it drops nothing either, and the next one confirms it
 		// (reloadCatalog believes an empty list the second time in a row)
-		const noApps = !this.catalog.some(app => app.kind === 'app' || app.kind === 'link')
+		const noApps = !this.catalog.some(app => app.kind === 'app' || app.kind === 'link' || app.kind === 'module')
 		if (complete && noApps)
 			this.emptyOnce = true
 		else if (complete)
@@ -744,6 +745,7 @@ export default {
 			forgetSecurity()
 			forgetAIAccess()
 			forgetFleet()
+			forgetModuleCards()
 			this.reloadCatalog()
 		},
 		// the service reads at most once a minute, whoever asks
@@ -794,8 +796,8 @@ export default {
 			// A list that suddenly holds no app at all, where there were some, is more likely the box
 			// restarting its app service than every app uninstalled at once: it is believed the second
 			// time in a row, and until then drops nothing from the desktop.
-			const hadApps = this.catalog.some(app => app.kind === 'app' || app.kind === 'link')
-			const hasApps = apps.some(app => app.kind === 'app' || app.kind === 'link')
+			const hadApps = this.catalog.some(app => app.kind === 'app' || app.kind === 'link' || app.kind === 'module')
+			const hasApps = apps.some(app => app.kind === 'app' || app.kind === 'link' || app.kind === 'module')
 			if (complete && hadApps && !hasApps && !this.emptyOnce) {
 				this.emptyOnce = true
 				complete = false
@@ -1582,7 +1584,7 @@ export default {
 		},
 		// Sort by, as on Windows: by name, or by type (folders, then apps, then links, then tools) and name
 		sortBy(by) {
-			const types = { folder: 0, app: 1, link: 2, tool: 3 }
+			const types = { folder: 0, app: 1, module: 1, link: 2, tool: 3 }
 			const describe = (item) => {
 				if (item.kind === 'folder')
 					return { name: this.layout.folders[item.ref]?.name || '', type: 0 }

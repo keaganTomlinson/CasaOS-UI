@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCard, getCards } from '@/service/moduleCards'
 import { appUrl, buildCatalog, cachedCatalog, forgetLogsAnswer, loadCatalog } from './catalog'
+import { forgetModuleCards } from './modules'
 import { toolsFor } from './tools'
 
 // what the box answers about its logs: kept (200), none (404), or no answer (500)
 const logsAnswer = vi.hoisted(() => ({ status: 200 }))
 vi.mock('@/service/logs', () => ({ logsApi: { settings: async () => ({ ok: logsAnswer.status === 200, status: logsAnswer.status }) } }))
+vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(), getCard: vi.fn() }))
 beforeEach(() => {
 	logsAnswer.status = 200
 	forgetLogsAnswer()
+	forgetModuleCards()
+	getCards.mockReset()
+	getCard.mockReset()
+	getCards.mockResolvedValue({ data: { data: { modules: [] } } })
 })
 
 const owner = { canWrite: true, isAdmin: true, canReadModule: () => true }
@@ -283,5 +290,48 @@ describe('the optional services\' tools', () => {
 		const refs = found => buildCatalog({ grid: [], links: [], getters: owner, lang: 'en_us', baseIp: '10.0.0.2', found }).map(app => app.ref)
 		expect(refs({ security: true })).toContain('tool:security')
 		expect(refs()).not.toContain('tool:security')
+	})
+})
+
+describe('the tiles of the installed modules', () => {
+	const multipass = {
+		name: 'multipass',
+		title: 'Multipass',
+		route: '/v2/multipass',
+		view: { title: 'Multipass', link: { label: 'Open', url: '/v2/multipass/' }, status: { level: 'ok', text: '2 instances' }, rows: [] },
+	}
+	const noLink = { name: 'scan', title: 'Scan', route: '/v1/scan', view: { title: 'Scan', link: null, status: { level: 'ok', text: 'fine' }, rows: [] } }
+
+	it('gives a tile to a module whose card has a link, and none to a card without one', () => {
+		const catalog = buildCatalog({ grid: [], links: [], getters: owner, lang: 'en_us', baseIp: '10.0.0.2', modules: [multipass, noLink] })
+		expect(catalog.find(app => app.ref === 'module:multipass')).toMatchObject({ kind: 'module', title: 'Multipass', url: '/v2/multipass/', status: 'running' })
+		expect(catalog.find(app => app.ref === 'module:scan')).toBeUndefined()
+		expect(catalog.find(app => app.ref === 'tool:vms')).toBeTruthy()
+	})
+
+	it('loads those tiles for the administrator, from the cards the box lists', async () => {
+		getCards.mockResolvedValue({ data: { data: { modules: [{ name: 'multipass', title: 'Multipass', route: '/v2/multipass' }] } } })
+		getCard.mockResolvedValue({ data: { schema: 1, title: 'Multipass', status: { level: 'ok', text: '2 instances' }, link: { label: 'Open', path: '/' } } })
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [] } })) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+			$store: { getters: owner, state: { roleConfirmed: true } },
+			$baseIp: '10.0.0.2',
+		}
+		const { apps, present, met } = await loadCatalog(vm)
+		expect(apps.find(app => app.ref === 'module:multipass')).toMatchObject({ kind: 'module', url: '/v2/multipass/' })
+		expect([...present]).toContain('module:multipass')
+		expect([...met]).toContain('module:multipass')
+	})
+
+	it('asks no card for a family account', async () => {
+		const vm = {
+			$openAPI: { appGrid: { getAppGrid: vi.fn(async () => ({ data: { data: [] } })) } },
+			$api: { users: { getLinkAppDetail: vi.fn(async () => ({ data: { data: [] } })) } },
+			$store: { getters: family, state: { roleConfirmed: true } },
+			$baseIp: '10.0.0.2',
+		}
+		await loadCatalog(vm)
+		expect(getCards).not.toHaveBeenCalled()
 	})
 })
