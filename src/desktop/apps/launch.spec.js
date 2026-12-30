@@ -9,6 +9,7 @@ import { forgetRefusal, forgetRefusals, refusesFrame, rememberRefusal } from './
 const jellyfin = { ref: 'jellyfin', title: 'Jellyfin', kind: 'app', status: 'running', url: 'http://box:8096/', raw: { name: 'jellyfin' } }
 const wiki = { ref: 'link:wiki', title: 'wiki', kind: 'link', status: 'running', url: 'https://wiki.example.org', raw: {} }
 const files = { ref: 'tool:files', title: 'Files', kind: 'tool', status: 'running', url: null, raw: { id: 'files' } }
+const multipass = { ref: 'module:multipass', title: 'Multipass', kind: 'module', status: 'running', url: '/v2/multipass/', raw: { name: 'multipass' } }
 
 function context(over = {}) {
 	return {
@@ -54,6 +55,11 @@ describe('how an app opens', () => {
 
 	it('opens a tool as a tool', () => {
 		expect(openMode(emptyLayout(), files)).toBe('tool')
+	})
+
+	it('opens a module\'s page in a tab, even when the desktop opens apps in a window', () => {
+		expect(openMode(emptyLayout(), multipass)).toBe('tab')
+		expect(opensInTab(multipass, emptyLayout())).toBe(true)
 	})
 })
 
@@ -106,6 +112,13 @@ describe('opening an app', () => {
 		const ctx = context()
 		expect(launch(files, emptyLayout(), ctx)).toEqual({ opened: 'tool' })
 		expect(ctx.openTool).toHaveBeenCalledWith('files')
+	})
+
+	it('opens a module\'s page in a tab of its own, never in a window', () => {
+		const ctx = context()
+		expect(launch(multipass, emptyLayout(), ctx)).toEqual({ opened: 'tab' })
+		expect(ctx.openTab).toHaveBeenCalledWith('/v2/multipass/')
+		expect(ctx.windows.open).not.toHaveBeenCalled()
 	})
 	it('opens a link whatever state it was saved with: a link cannot be started', () => {
 		const ctx = context()

@@ -4,7 +4,7 @@
 const fold = text => String(text).normalize('NFD').replace(/[\u0300-\u036F]/g, '').toLowerCase()
 const byTitle = (a, b) => a.title.localeCompare(b.title)
 // an app's name in its ref, without the kind before it (`tool:`, `link:`), which nobody types
-const nameIn = ref => String(ref).replace(/^(?:tool|link):/, '')
+const nameIn = ref => String(ref).replace(/^(?:tool|link|module):/, '')
 
 // at most one letter added, dropped or changed (a cheap check, not a full distance)
 function oneEditAway(a, b) {

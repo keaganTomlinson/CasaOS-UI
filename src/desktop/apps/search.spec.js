@@ -30,11 +30,13 @@ describe('searching the apps', () => {
 		expect(titles(search(catalog, 'frigaet'))).toEqual([])
 	})
 
-	it('does not match the kind before a ref (tool:, link:), which nobody types', () => {
-		const tools = [{ ref: 'tool:files', title: 'Files' }, { ref: 'link:wiki', title: 'Wiki' }, { ref: 'tool:vms', title: 'Virtual Machines' }]
+	it('does not match the kind before a ref (tool:, link:, module:), which nobody types', () => {
+		const tools = [{ ref: 'tool:files', title: 'Files' }, { ref: 'link:wiki', title: 'Wiki' }, { ref: 'tool:vms', title: 'Virtual Machines' }, { ref: 'module:multipass', title: 'Multipass' }]
 		expect(search(tools, 'too')).toEqual([])
 		expect(search(tools, 'link')).toEqual([])
+		expect(search(tools, 'module')).toEqual([])
 		expect(search(tools, 'vms').map(app => app.title)).toEqual(['Virtual Machines'])
+		expect(search(tools, 'multipass').map(app => app.title)).toEqual(['Multipass'])
 	})
 
 	it('reads several spaces as one', () => {

@@ -22,6 +22,7 @@ const found = vi.hoisted(() => ({}))
 vi.mock('./apps/tools', async importOriginal => ({ ...(await importOriginal()), findModules: vi.fn(async () => ({ ...found })) }))
 vi.mock('@/service/backupStatus', async () => ({ backupStatus: (await import('vue')).reactive({ states: [], ok: false }), refresh: vi.fn() }))
 vi.mock('@/service/apiWidgets', async importOriginal => ({ ...(await importOriginal()), listWidgets: vi.fn(async () => []), widgetCard: vi.fn(async () => null) }))
+vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(async () => ({ data: { data: { modules: [] } } })), getCard: vi.fn() }))
 // the dashboard's file browser draws on a canvas at import: a stand-in for the Files window
 vi.mock('@/components/filebrowser/FilePanel.vue', () => ({ default: { name: 'FilePanel', template: '<div class="file-panel-stub" />' } }))
 

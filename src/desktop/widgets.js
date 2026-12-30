@@ -1,5 +1,5 @@
-// The owner's API widgets on the desktop (CasaOS#339), by the choice the dashboards keep in `widgets_config`: the same order, the same
-// hidden ones, and the same chip or card (`size: 'compact'`, widgetOrder.isCompact). Nothing new is saved.
+// The owner's API widgets and module cards on the desktop (CasaOS#339), by the choice the dashboards keep in `widgets_config`: the same
+// order, the same hidden ones, and the same chip or card (`size: 'compact'`, widgetOrder.isCompact). Nothing new is saved.
 import { isCompact } from '@/components/widgets/widgetOrder'
 
 /**

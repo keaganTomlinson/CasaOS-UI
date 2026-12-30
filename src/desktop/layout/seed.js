@@ -15,7 +15,7 @@ export function seedLayout(catalog, rows, { folderName = 'Admin tools' } = {}) {
 	let layout = { ...emptyLayout(), seeded: true }
 	const files = catalog.find(app => app.ref === 'tool:files')
 	const tools = catalog.filter(app => app.kind === 'tool' && app !== files)
-	const apps = catalog.filter(app => app.kind === 'app' || app.kind === 'link')
+	const apps = catalog.filter(app => app.kind === 'app' || app.kind === 'link' || app.kind === 'module')
 
 	if (files)
 		layout = placeItem(layout, { kind: 'app', ref: files.ref }, undefined, rows)

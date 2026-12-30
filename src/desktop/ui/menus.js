@@ -35,7 +35,7 @@ function themeRows(layout) {
  */
 export function appMenu(app, layout, { where, owner = false, watch = null }) {
 	const rows = [{ kind: 'item', label: 'Open', action: 'open' }]
-	if (app.kind !== 'tool') {
+	if (app.kind !== 'tool' && app.kind !== 'module') {
 		const current = openMode(layout, app)
 		rows.push({ kind: 'rule' }, { kind: 'head', label: 'Open {app} in', params: { app: app.title } })
 		for (const [mode, label] of OPEN_IN_ROWS)

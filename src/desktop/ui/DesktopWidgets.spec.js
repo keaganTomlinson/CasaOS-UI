@@ -11,6 +11,7 @@ vi.mock('@/service/apiWidgets', () => ({
 	listWidgets: vi.fn(async () => ({ widgets: ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd'].map(id => ({ id, recipe: { name: `W-${id[0]}` } })) })),
 	widgetCard: vi.fn(async () => ({ title: 'x', rows: [] })),
 }))
+vi.mock('@/service/moduleCards', async importOriginal => ({ ...(await importOriginal()), getCards: vi.fn(async () => ({ data: { data: { modules: [] } } })), getCard: vi.fn() }))
 // a card as ModuleCard gives it: a panel's slot gets one row, a widget is drawn as a plain block
 vi.mock('@/components/moduleCards/ModuleCard.vue', () => ({ default: {
 	name: 'ModuleCard',
@@ -22,6 +23,7 @@ vi.mock('@/components/moduleCards/ModuleCard.vue', () => ({ default: {
 vi.mock('@/components/weather/WeatherWidget.vue', () => ({ default: { name: 'WeatherWidget', template: '<span class="weather-stub" />' } }))
 
 const { listWidgets } = await import('@/service/apiWidgets')
+const { getCard, getCards } = await import('@/service/moduleCards')
 const name = id => `custom:${id.repeat(8)}`
 
 let target
@@ -31,6 +33,9 @@ beforeEach(() => {
 	target.id = 'dk-chips'
 	document.body.appendChild(target)
 	localStorage.setItem('user', JSON.stringify({ username: 'anna' }))
+	getCards.mockReset()
+	getCard.mockReset()
+	getCards.mockResolvedValue({ data: { data: { modules: [] } } })
 })
 afterEach(() => {
 	target.remove()
@@ -221,6 +226,30 @@ describe('the API widgets on the desktop', () => {
 		expect(cardNames(wrapper)).toEqual([])
 		await wrapper.vm.setSize(name('a'), true)
 		expect(setCustomStorage).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+})
+
+describe('the cards of the installed modules on the desktop', () => {
+	const multipass = { schema: 1, title: 'Multipass', icon: 'computer-outline', status: { level: 'ok', text: '2 instances' }, rows: [{ label: 'VMs', value: '2' }], link: { label: 'Open', path: '/' } }
+	const tileOnly = { schema: 1, title: 'Router', icon: 'internet-outline', link: { label: 'Open', path: '/' } }
+
+	it('draws a module card that has more than a link, beside the API widgets', async () => {
+		getCards.mockResolvedValue({ data: { data: { modules: [
+			{ name: 'multipass', title: 'Multipass', route: '/v2/multipass' },
+			{ name: 'router-admin', title: 'Router', route: '/v1/router_admin' },
+		] } } })
+		getCard.mockImplementation(route => Promise.resolve({ data: route === '/v2/multipass' ? multipass : tileOnly }))
+		const { wrapper } = await widgets()
+		expect(cardNames(wrapper)).toEqual(['Multipass', 'W-a', 'W-b', 'W-c', 'W-d'])
+		expect(cardNames(wrapper)).not.toContain('Router')
+		wrapper.unmount()
+	})
+
+	it('asks no module card for another account', async () => {
+		getCards.mockClear()
+		const { wrapper } = await widgets({ isAdmin: false })
+		expect(getCards).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
 })

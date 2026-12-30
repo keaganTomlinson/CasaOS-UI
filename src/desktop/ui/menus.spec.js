@@ -13,6 +13,12 @@ describe('the menu of an app', () => {
 		expect(radios.map(row => [row.action, row.checked])).toEqual([['openIn:window', false], ['openIn:tab', true], ['openIn:self', false]])
 	})
 
+	it('offers a module no choice of where to open: its page is a tab of its own', () => {
+		const tile = { ref: 'module:multipass', title: 'Multipass', kind: 'module' }
+		expect(appMenu(tile, emptyLayout(), { where: 'desktop' }).some(row => row.kind === 'radio')).toBe(false)
+		expect(actions(appMenu(tile, emptyLayout(), { where: 'desktop', owner: true }))).not.toContain('manage:stop')
+	})
+
 	it('offers a tool with a page of its own a window or a tab, and a tool without one neither', () => {
 		const withPage = { ...files, raw: { id: 'files', page: 'files' } }
 		const layout = { ...emptyLayout(), openIn: { default: 'window', apps: { 'tool:files': 'tab' } } }

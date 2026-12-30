@@ -5,6 +5,7 @@ const tool = id => ({ ref: `tool:${id}`, title: id, kind: 'tool' })
 const app = (ref, title) => ({ ref, title, kind: 'app' })
 const link = name => ({ ref: `link:${name}`, title: name, kind: 'link' })
 
+const moduleTile = { ref: 'module:multipass', title: 'Multipass', kind: 'module' }
 const owner = [app('frigate', 'Frigate'), app('ha', 'Home Assistant'), app('jellyfin', 'Jellyfin'), app('stremio', 'Stremio'), link('wiki'),	tool('files'), tool('appstore'), tool('terminal'), tool('logs'), tool('storage'), tool('stats'), tool('vms')]
 const family = [app('jellyfin', 'Jellyfin'), tool('files')]
 
@@ -20,6 +21,12 @@ describe('the first desktop of an account', () => {
 
 	it('leaves the apps to count to the desktop, which sees the hidden ones too', () => {
 		expect(seedLayout(owner, 6).known).toBe(null)
+	})
+
+	it('places a module tile with the apps, not in the Admin tools folder', () => {
+		const layout = seedLayout([...owner, moduleTile], 6)
+		expect(refsOnDesktop(layout)).toContain('module:multipass')
+		expect(Object.values(layout.folders)[0].items).not.toContain('module:multipass')
 	})
 
 	it('gives a family account no Admin tools folder', () => {
